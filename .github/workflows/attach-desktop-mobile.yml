@@ -1,0 +1,19 @@
+name: Attach Android and Windows builds to the iOS draft
+on:
+  push:
+    branches: ['release/android-windows-46189131691']
+    paths: ['.github/workflows/attach-desktop-mobile.yml', 'release-tools/attach.py']
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and attach release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: /usr/bin/python3 release-tools/attach.py
