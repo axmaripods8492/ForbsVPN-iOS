@@ -1,0 +1,92 @@
+name: Forbs VPN iOS (unsigned)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/forbs-ios.yml'
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: SagerNet/sing-box-for-apple
+          ref: dev
+          path: sing-box-for-apple
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: SagerNet/sing-box
+          ref: testing
+          path: sing-box
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: sing-box/go.mod
+          cache: false
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          XCODE=$(find /Applications -maxdepth 1 -type d -name 'Xcode_*.app' | python3 -c 'import re,sys; p=sys.stdin.read().splitlines(); print(max(p,key=lambda x:tuple(map(int,re.findall(r"[0-9]+",x)))) if p else "")')
+          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE/Contents/Developer"; fi
+          xcodebuild -version
+      - name: Build libbox
+        working-directory: sing-box
+        run: |
+          set -euo pipefail
+          make lib_install
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          make lib_apple
+          test -d ../sing-box-for-apple/Libbox.xcframework
+      - name: Compile iOS
+        working-directory: sing-box-for-apple
+        run: |
+          set -euo pipefail
+          xcodebuild -project sing-box.xcodeproj -scheme SFI \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/forbs-build" \
+            -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY='' build
+      - name: Package and verify
+        run: |
+          set -euo pipefail
+          export OUT="$RUNNER_TEMP/forbs-output"
+          mkdir -p "$OUT/Payload"
+          APP=$(find "$RUNNER_TEMP/forbs-build/Build/Products/Release-iphoneos" -maxdepth 1 -type d -name '*.app' -print -quit)
+          test -n "$APP"
+          ditto "$APP" "$OUT/Payload/ForbsVPN.app"
+          export APP="$OUT/Payload/ForbsVPN.app"
+          python3 - <<'PY'
+          import os, pathlib, plistlib
+          app = pathlib.Path(os.environ['APP'])
+          p = app/'Info.plist'
+          info = plistlib.loads(p.read_bytes())
+          info['CFBundleDisplayName'] = 'Forbs VPN'
+          p.write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+          assert (app/info['CFBundleExecutable']).is_file()
+          extensions = list((app/'PlugIns').glob('*.appex'))
+          assert any(plistlib.loads((e/'Info.plist').read_bytes()).get('NSExtension', {}).get('NSExtensionPointIdentifier') == 'com.apple.networkextension.packet-tunnel' for e in extensions), 'missing VPN extension'
+          PY
+          EXEC=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")
+          lipo -verify_arch arm64 "$APP/$EXEC"
+          (cd "$OUT" && ditto -c -k --keepParent Payload ForbsVPN-unsigned.ipa)
+          ditto -c -k --keepParent "$APP" "$OUT/ForbsVPN.app.zip"
+          cp sing-box-for-apple/LICENSE "$OUT/LICENSE-apple.txt"
+          cp sing-box/LICENSE "$OUT/LICENSE-core.txt"
+          printf 'Based on SagerNet sing-box-for-apple and sing-box. Display name changed only.\nApple commit: %s\nCore commit: %s\nUnsigned; requires valid VPN entitlements and provisioning.\n' "$(git -C sing-box-for-apple rev-parse HEAD)" "$(git -C sing-box rev-parse HEAD)" > "$OUT/BUILD-NOTES.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ForbsVPN-iOS-unsigned
+          path: |
+            ${{ runner.temp }}/forbs-output/ForbsVPN-unsigned.ipa
+            ${{ runner.temp }}/forbs-output/ForbsVPN.app.zip
+            ${{ runner.temp }}/forbs-output/LICENSE-*.txt
+            ${{ runner.temp }}/forbs-output/BUILD-NOTES.txt
+          if-no-files-found: error
