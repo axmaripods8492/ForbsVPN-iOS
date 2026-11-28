@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - '.github/workflows/forbs-ios.yml'
+      - 'ios/SFI/MainView.swift'
 permissions:
   contents: read
 jobs:
@@ -11,6 +12,10 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 120
     steps:
+      - uses: actions/checkout@v4
+        with:
+          path: forbs
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: SagerNet/sing-box-for-apple
@@ -48,8 +53,7 @@ jobs:
         working-directory: sing-box-for-apple
         run: |
           set -euo pipefail
-          # The main app needs iOS 16 for MainView; the control widget requires iOS 18.
-          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 15\.0;/IPHONEOS_DEPLOYMENT_TARGET = 16.0;/g' sing-box.xcodeproj/project.pbxproj
+          cp ../forbs/ios/SFI/MainView.swift SFI/MainView.swift
           xcodebuild -project sing-box.xcodeproj -scheme SFI \
             -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/forbs-build" \
@@ -82,15 +86,17 @@ jobs:
           ditto -c -k --keepParent "$APP" "$OUT/ForbsVPN.app.zip"
           unzip -tq "$OUT/ForbsVPN-unsigned.ipa"
           unzip -tq "$OUT/ForbsVPN.app.zip"
+          cp sing-box-for-apple/SFI/MainView.swift "$OUT/MainView.swift"
           cp sing-box-for-apple/LICENSE "$OUT/LICENSE-apple.txt"
           cp sing-box/LICENSE "$OUT/LICENSE-core.txt"
-          printf 'Based on SagerNet sing-box-for-apple and sing-box. Display name changed only.\nApple commit: %s\nCore commit: %s\nUnsigned; requires valid VPN entitlements and provisioning.\n' "$(git -C sing-box-for-apple rev-parse HEAD)" "$(git -C sing-box rev-parse HEAD)" > "$OUT/BUILD-NOTES.txt"
+          printf 'Based on SagerNet sing-box-for-apple and sing-box. Includes Forbs display name and Swift sidebar availability fix.\nApple commit: %s\nCore commit: %s\nUnsigned; requires valid VPN entitlements and provisioning.\n' "$(git -C sing-box-for-apple rev-parse HEAD)" "$(git -C sing-box rev-parse HEAD)" > "$OUT/BUILD-NOTES.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: ForbsVPN-iOS-unsigned
           path: |
             ${{ runner.temp }}/forbs-output/ForbsVPN-unsigned.ipa
             ${{ runner.temp }}/forbs-output/ForbsVPN.app.zip
+            ${{ runner.temp }}/forbs-output/MainView.swift
             ${{ runner.temp }}/forbs-output/LICENSE-*.txt
             ${{ runner.temp }}/forbs-output/BUILD-NOTES.txt
           if-no-files-found: error

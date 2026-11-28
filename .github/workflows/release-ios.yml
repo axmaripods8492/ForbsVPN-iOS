@@ -54,6 +54,12 @@ jobs:
           git -C sources/sing-box checkout --detach "$core"
           git -C sources/sing-box submodule update --init --recursive
           gh api "repos/$GH_REPO/contents/.github/workflows/forbs-ios.yml?ref=$BUILD_SHA" --jq .content | base64 -d > sources/build/forbs-ios.yml
+          # Older builds used the unmodified upstream Swift file.
+          if [[ -f release/MainView.swift ]]; then
+            mkdir -p sources/build/ios/SFI
+            cp release/MainView.swift sources/build/ios/SFI/
+            cp release/MainView.swift sources/sing-box-for-apple/SFI/
+          fi
           cp release/BUILD-NOTES.txt sources/build/
           tar --exclude=.git -czf release/ForbsVPN-upstream-source.tar.gz -C sources .
           (cd release && sha256sum ForbsVPN-unsigned.ipa ForbsVPN.app.zip ForbsVPN-upstream-source.tar.gz BUILD-NOTES.txt LICENSE-*.txt > SHA256SUMS.txt)
