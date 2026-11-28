@@ -10,7 +10,7 @@
 ![Status](https://img.shields.io/badge/status-development-orange)
 ![Signing](https://img.shields.io/badge/build-unsigned-lightgrey)
 
-[Сборки](https://github.com/axmaripods8492/ForbsVPN-iOS/actions) · [Сообщить об ошибке](https://github.com/axmaripods8492/ForbsVPN-iOS/issues/new) · [English](#english)
+[Сборки](https://github.com/axmaripods8492/ForbsVPN-iOS/actions) · [Сообщить об ошибке](https://github.com/axmaripods8492/ForbsVPN-iOS/issues/new) · [English](docs/README.en.md) · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Français](docs/README.fr.md) · [中文](docs/README.zh.md) · [Türkçe](docs/README.tr.md) · [Português](docs/README.pt.md)
 
 </div>
 
@@ -37,6 +37,9 @@ Forbs VPN для iOS — проект адаптации VPN-клиента по
 | Подписанная версия для установки | Запланирована |
 
 ## Скачать сборку
+
+[Releases](https://github.com/axmaripods8492/ForbsVPN-iOS/releases) — опубликованные версии. После успешной CI-сборки отдельный workflow готовит черновик предварительного релиза с IPA, APP, контрольными суммами и снимками исходников. Перед публикацией требуется проверка лицензий и сборки. Если автоматический запуск не состоялся, используйте Publish unsigned iOS prerelease с ID успешного запуска.
+
 
 1. Откройте [GitHub Actions](https://github.com/axmaripods8492/ForbsVPN-iOS/actions).
 2. Выберите последний **успешный** запуск Forbs VPN iOS (unsigned).
