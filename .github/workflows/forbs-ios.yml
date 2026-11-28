@@ -77,9 +77,11 @@ jobs:
           assert any(plistlib.loads((e/'Info.plist').read_bytes()).get('NSExtension', {}).get('NSExtensionPointIdentifier') == 'com.apple.networkextension.packet-tunnel' for e in extensions), 'missing VPN extension'
           PY
           EXEC=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")
-          lipo -verify_arch arm64 "$APP/$EXEC"
+          lipo "$APP/$EXEC" -verify_arch arm64
           (cd "$OUT" && ditto -c -k --keepParent Payload ForbsVPN-unsigned.ipa)
           ditto -c -k --keepParent "$APP" "$OUT/ForbsVPN.app.zip"
+          unzip -tq "$OUT/ForbsVPN-unsigned.ipa"
+          unzip -tq "$OUT/ForbsVPN.app.zip"
           cp sing-box-for-apple/LICENSE "$OUT/LICENSE-apple.txt"
           cp sing-box/LICENSE "$OUT/LICENSE-core.txt"
           printf 'Based on SagerNet sing-box-for-apple and sing-box. Display name changed only.\nApple commit: %s\nCore commit: %s\nUnsigned; requires valid VPN entitlements and provisioning.\n' "$(git -C sing-box-for-apple rev-parse HEAD)" "$(git -C sing-box rev-parse HEAD)" > "$OUT/BUILD-NOTES.txt"
