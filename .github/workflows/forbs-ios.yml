@@ -9,12 +9,12 @@ permissions:
 jobs:
   ios:
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
           repository: SagerNet/sing-box-for-apple
-          ref: dev
+          ref: 11984ac37eda4654a1c9fccbf886124e74dc82d0
           path: sing-box-for-apple
           submodules: recursive
           fetch-depth: 0
@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: SagerNet/sing-box
-          ref: testing
+          ref: 64417bc8e802367a2fb25edaddf6dee06bbed29c
           path: sing-box
           fetch-depth: 0
           persist-credentials: false
@@ -53,7 +53,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/forbs-build" \
             -skipPackagePluginValidation -skipMacroValidation \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY='' build
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 CODE_SIGN_IDENTITY='' build
       - name: Package and verify
         run: |
           set -euo pipefail
