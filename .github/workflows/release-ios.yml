@@ -1,0 +1,69 @@
+name: Publish unsigned iOS prerelease
+on:
+  workflow_run:
+    workflows: ["Forbs VPN iOS (unsigned)"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful iOS build run ID
+        required: true
+        type: string
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-ios-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Validate trusted successful build
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" > run.json
+          jq -e --arg repo "$GH_REPO" '.conclusion == "success" and .head_branch == "main" and .head_repository.full_name == $repo and .path == ".github/workflows/forbs-ios.yml" and (.event == "push" or .event == "workflow_dispatch")' run.json
+          echo "BUILD_SHA=$(jq -r .head_sha run.json)" >> "$GITHUB_ENV"
+      - name: Retrieve IPA and app archive
+        run: |
+          set -euo pipefail
+          gh run download "$RUN_ID" -n ForbsVPN-iOS-unsigned -D release
+          for f in ForbsVPN-unsigned.ipa ForbsVPN.app.zip BUILD-NOTES.txt LICENSE-apple.txt LICENSE-core.txt; do
+            test -s "release/$f"
+          done
+      - name: Prepare source snapshots and build instructions
+        run: |
+          set -euo pipefail
+          apple=$(sed -n 's/^Apple commit: //p' release/BUILD-NOTES.txt)
+          core=$(sed -n 's/^Core commit: //p' release/BUILD-NOTES.txt)
+          [[ "$apple" =~ ^[0-9a-f]{40}$ && "$core" =~ ^[0-9a-f]{40}$ ]]
+          mkdir -p sources/build
+          git clone --no-checkout https://github.com/SagerNet/sing-box-for-apple.git sources/sing-box-for-apple
+          git -C sources/sing-box-for-apple checkout --detach "$apple"
+          git -C sources/sing-box-for-apple submodule update --init --recursive
+          git clone --no-checkout https://github.com/SagerNet/sing-box.git sources/sing-box
+          git -C sources/sing-box checkout --detach "$core"
+          git -C sources/sing-box submodule update --init --recursive
+          gh api "repos/$GH_REPO/contents/.github/workflows/forbs-ios.yml?ref=$BUILD_SHA" --jq .content | base64 -d > sources/build/forbs-ios.yml
+          cp release/BUILD-NOTES.txt sources/build/
+          tar --exclude=.git -czf release/ForbsVPN-upstream-source.tar.gz -C sources .
+          (cd release && sha256sum ForbsVPN-unsigned.ipa ForbsVPN.app.zip ForbsVPN-upstream-source.tar.gz BUILD-NOTES.txt LICENSE-*.txt > SHA256SUMS.txt)
+      - name: Create prerelease for review
+        run: |
+          set -euo pipefail
+          tag="ios-build-$RUN_ID"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; no assets overwritten."
+            exit 0
+          fi
+          printf 'Experimental unsigned ARM64 build. Installation requires valid Apple signing and VPN entitlements. The UI remains upstream sing-box; device testing is pending.\n\nBuild: https://github.com/%s/actions/runs/%s\n\nUpstream source snapshots and license notices are included. Review corresponding-source and dependency-license compliance before distributing.\n' "$GH_REPO" "$RUN_ID" > notes.md
+          gh release create "$tag" release/* --target "$BUILD_SHA" --title "Forbs VPN iOS • Build $RUN_ID" --notes-file notes.md --prerelease --draft
