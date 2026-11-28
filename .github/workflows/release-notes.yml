@@ -1,0 +1,22 @@
+name: Update iOS draft release notes
+on:
+  push:
+    branches: ['release/ios-build-46189131691']
+permissions:
+  contents: write
+jobs:
+  edit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Update the verified draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          release="repos/$GH_REPO/releases/461866727"
+          gh api "$release" | jq -e '.draft and .tag_name == "ios-build-46189131691" and .target_commitish == "41252cf1ccf99efc150b9d4ffc2c59aa1cc8c0a5"' >/dev/null
+          jq -n --arg name 'Forbs VPN для iPhone · тестовая сборка 46189131691' --rawfile body releases/ios-build-46189131691.md '{name:$name,body:$body}' | gh api --method PATCH "$release" --input - --silent
