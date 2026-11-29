@@ -60,6 +60,13 @@ jobs:
             cp release/MainView.swift sources/build/ios/SFI/
             cp release/MainView.swift sources/sing-box-for-apple/SFI/
           fi
+          for file in Application.swift ApplicationDelegate.swift; do
+            if [[ -f "release/$file" ]]; then
+              mkdir -p sources/build/ios/SFI
+              cp "release/$file" "sources/build/ios/SFI/$file"
+              cp "release/$file" "sources/sing-box-for-apple/SFI/$file"
+            fi
+          done
           cp release/BUILD-NOTES.txt sources/build/
           tar --exclude=.git -czf release/ForbsVPN-upstream-source.tar.gz -C sources .
           (cd release && sha256sum ForbsVPN-unsigned.ipa ForbsVPN.app.zip ForbsVPN-upstream-source.tar.gz BUILD-NOTES.txt LICENSE-*.txt > SHA256SUMS.txt)
