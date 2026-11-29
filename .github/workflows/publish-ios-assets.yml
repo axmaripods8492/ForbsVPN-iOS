@@ -1,0 +1,25 @@
+name: Publish existing unsigned IPA
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-ios-assets.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Validate and publish existing test release
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/releases/461866727"
+          gh api "$endpoint" > release.json
+          jq -e '.target_commitish == "41252cf1ccf99efc150b9d4ffc2c59aa1cc8c0a5" and .prerelease == true and any(.assets[]; .name == "ForbsVPN-unsigned.ipa" and .state == "uploaded" and .size == 41882886) and any(.assets[]; .name == "ForbsVPN-upstream-source.tar.gz" and .state == "uploaded") and any(.assets[]; .name == "LICENSE-apple.txt") and any(.assets[]; .name == "LICENSE-core.txt")' release.json
+          if jq -e '.draft == false' release.json >/dev/null; then
+            echo "Already published"
+            exit 0
+          fi
+          gh api --method PATCH "$endpoint" -f tag_name=ios-build-46189131691 -F draft=false -F prerelease=true --jq '{html_url,draft,prerelease,assets:[.assets[].name]}'
