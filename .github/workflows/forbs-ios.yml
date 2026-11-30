@@ -49,6 +49,27 @@ jobs:
           export PATH="$(go env GOPATH)/bin:$PATH"
           go run ./cmd/internal/build_libbox -target apple -platform ios
           test -d ../sing-box-for-apple/Libbox.xcframework
+      - name: Install Forbs app icon
+        working-directory: sing-box-for-apple
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/forbs-icon.svg" <<'SVG'
+          <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+          <defs><linearGradient id="s" x2="0" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#888888"/></linearGradient></defs>
+          <rect width="1024" height="1024" fill="#000"/>
+          <g fill="url(#s)" stroke="#eeeeee" stroke-width="2"><path d="M692 210 A270 270 0 0 0 295 580 Q310 650 166 796 L392 580 A200 200 0 0 1 615 246 Z"/><path d="M890 72 L450 539 L677 358 Q730 309 739 415 A200 200 0 0 1 460 631 L385 670 A270 270 0 0 0 808 420 Q790 330 790 285 Q800 200 890 72 Z"/></g>
+          <text x="512" y="870" fill="#dddddd" font-family="Helvetica Neue, sans-serif" font-size="132" font-weight="500" text-anchor="middle">forbs</text>
+          <text x="512" y="953" fill="#dddddd" font-family="Helvetica Neue, sans-serif" font-size="68" text-anchor="middle">vpn</text>
+          </svg>
+          SVG
+          brew list librsvg >/dev/null 2>&1 || brew install librsvg
+          rsvg-convert -w 1024 -h 1024 "$RUNNER_TEMP/forbs-icon.svg" > "$RUNNER_TEMP/forbs-icon.png"
+          sips -s format jpeg "$RUNNER_TEMP/forbs-icon.png" --out "$RUNNER_TEMP/forbs-icon.jpg" >/dev/null
+          sips -s format png "$RUNNER_TEMP/forbs-icon.jpg" --out "$RUNNER_TEMP/forbs-opaque.png" >/dev/null
+          for f in SFI/Assets.xcassets/AppIcon.appiconset/1024*.png; do
+            cp "$RUNNER_TEMP/forbs-opaque.png" "$f"
+          done
+          test -s SFI/Assets.xcassets/AppIcon.appiconset/1024.png
       - name: Compile iOS
         working-directory: sing-box-for-apple
         run: |
