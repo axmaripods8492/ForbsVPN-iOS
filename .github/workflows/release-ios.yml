@@ -4,6 +4,9 @@ on:
     workflows: ["Forbs VPN iOS (unsigned)"]
     types: [completed]
     branches: [main]
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-ios.yml']
   workflow_dispatch:
     inputs:
       run_id:
@@ -14,16 +17,16 @@ permissions:
   contents: write
   actions: read
 concurrency:
-  group: publish-ios-${{ github.event.workflow_run.id || inputs.run_id }}
+  group: publish-ios-${{ github.event.workflow_run.id || inputs.run_id || '46254651222' }}
   cancel-in-progress: false
 jobs:
   release:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
-      RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+      RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id || '46254651222' }}
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Validate trusted successful build
@@ -47,11 +50,17 @@ jobs:
           core=$(sed -n 's/^Core commit: //p' release/BUILD-NOTES.txt)
           [[ "$apple" =~ ^[0-9a-f]{40}$ && "$core" =~ ^[0-9a-f]{40}$ ]]
           mkdir -p sources/build
-          git clone --no-checkout https://github.com/SagerNet/sing-box-for-apple.git sources/sing-box-for-apple
-          git -C sources/sing-box-for-apple checkout --detach "$apple"
+          git init sources/sing-box-for-apple
+          git -C sources/sing-box-for-apple remote add origin https://github.com/SagerNet/sing-box-for-apple.git
+          git -C sources/sing-box-for-apple fetch --depth=1 origin "$apple"
+          git -C sources/sing-box-for-apple checkout --detach FETCH_HEAD
+          test "$(git -C sources/sing-box-for-apple rev-parse HEAD)" = "$apple"
           git -C sources/sing-box-for-apple submodule update --init --recursive
-          git clone --no-checkout https://github.com/SagerNet/sing-box.git sources/sing-box
-          git -C sources/sing-box checkout --detach "$core"
+          git init sources/sing-box
+          git -C sources/sing-box remote add origin https://github.com/SagerNet/sing-box.git
+          git -C sources/sing-box fetch --depth=1 origin "$core"
+          git -C sources/sing-box checkout --detach FETCH_HEAD
+          test "$(git -C sources/sing-box rev-parse HEAD)" = "$core"
           git -C sources/sing-box submodule update --init --recursive
           gh api "repos/$GH_REPO/contents/.github/workflows/forbs-ios.yml?ref=$BUILD_SHA" --jq .content | base64 -d > sources/build/forbs-ios.yml
           # Older builds used the unmodified upstream Swift file.
